@@ -4,7 +4,6 @@ require("config.mini")
 require("config.focus")
 
 require("config.navigation")
-require("config.diffbandit")
 require("config.keymaps")
 require("config.autocmds")
 require("config.formatting")
