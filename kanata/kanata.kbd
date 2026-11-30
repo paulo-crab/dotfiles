@@ -1,6 +1,7 @@
 ;; Practice mode: press physical Control+Alt+GUI+V to toggle.
-;; Original modifiers, editing keys, Escape, arrows, digits, Home/End, Page Up/Down
-;; are silent while active; use home-row modifiers and Caps navigation; held Space types numbers.
+;; Physical modifiers except Left Alt/Option, editing keys, Escape, arrows,
+;; digits, Home/End, Page Up/Down are silent while active; use home-row
+;; modifiers and Caps navigation; held Space types numbers.
 ;; Tap Space for a space; hold 220 ms for numbers/symbols. Hold Caps for navigation.
 ;; Caps: A/S/D/F=CAGS, H/J/K/L=arrows, M=Backspace, ;=Delete, Space=Return.
 ;; Caps: V/,=Delete, B=Backspace, N=Return, W=next word, 0/4/$=line, U/O=page, G/T=document, [=Escape, X=Ctrl+D.
@@ -14,9 +15,8 @@
 ;; ]=¨/^, backslash='/asterisk, equals=´/grave; both Options+]=dead tilde.
 ;; Tap Caps Lock for Escape; hold for H/J/K/L arrows and Space=Return.
 ;; Tap Tab normally; hold bare Tab 250 ms for Homerow (Shift+Command+Space).
-;; Right Command + H/J/K/L also navigates. Other Right Command shortcuts work.
-;; Microsoft keyboard: physical Alt -> Command; physical Windows -> Option.
-;; On that keyboard, Right Alt is Right Command and also activates navigation.
+;; Physical Left Command acts as Left Shift; physical Right Command remains Command.
+;; Microsoft keyboard: physical Left Alt -> Shift, Right Alt -> Command, Windows -> Option.
 ;; Reload saved configuration: Control + Shift + R (hold A for Control).
 ;; Plain Control + R stays available for fzf/history. Release keys after reload.
 ;; Exit any time: hold PHYSICAL Left Control + Space + Escape together.
@@ -41,11 +41,14 @@
   tap-time 200
   hold-time 200
   typing-idle 0
+)
 
-  ;; While deciding tap vs hold, another key from the same hand means "type".
-  ;; For a shortcut, use the modifier on the opposite hand from the next key.
-  left-hand-keys  (grv 1 2 3 4 5 q w e r t a s d f g z x c v b nubs)
-  right-hand-keys (6 7 8 9 0 - = y u i o p [ ] h j k l ; ' n m , . /)
+;; Same-hand rolls type letters. An opposite-hand key activates a held
+;; home-row modifier when that key is released, before the 200 ms timeout.
+;; Space, Tab, and other unlisted keys leave the decision to the timeout.
+(defhands
+  (left  grv 1 2 3 4 5 q w e r t a s d f g z x c v b nubs)
+  (right 6 7 8 9 0 - = y u i o p [ ] h j k l ; ' n m , . /)
 )
 
 ;; Match your connected Microsoft keyboard (USB receiver 045e:07a5).
@@ -55,24 +58,31 @@
 )
 
 (defalias
-  ;; These wait for the hold timeout, rather than turning typing rolls into
-  ;; shortcuts. Prior-idle is disabled so a deliberate hold still works
-  ;; immediately after another keystroke.
-  a (tap-hold-tap-keys $tap-time $hold-time a lctl $left-hand-keys
+  ;; Preserve tap-then-hold letter repetition and allow deliberate holds
+  ;; immediately after typing by leaving prior-idle protection disabled.
+  a (tap-hold-opposite-hand-release $hold-time a lctl
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  s (tap-hold-tap-keys $tap-time $hold-time s lalt $left-hand-keys
+  s (tap-hold-opposite-hand-release $hold-time s lalt
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  d (tap-hold-tap-keys $tap-time $hold-time d lmet $left-hand-keys
+  d (tap-hold-opposite-hand-release $hold-time d lmet
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  f (tap-hold-tap-keys $tap-time $hold-time f lsft $left-hand-keys
+  f (tap-hold-opposite-hand-release $hold-time f lsft
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  j (tap-hold-tap-keys $tap-time $hold-time j rsft $right-hand-keys
+  j (tap-hold-opposite-hand-release $hold-time j rsft
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  k (tap-hold-tap-keys $tap-time $hold-time k rmet $right-hand-keys
+  k (tap-hold-opposite-hand-release $hold-time k rmet
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  l (tap-hold-tap-keys $tap-time $hold-time l ralt $right-hand-keys
+  l (tap-hold-opposite-hand-release $hold-time l ralt
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
-  semi (tap-hold-tap-keys $tap-time $hold-time ; rctl $right-hand-keys
+  semi (tap-hold-opposite-hand-release $hold-time ; rctl
+       (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
        (require-prior-idle $typing-idle))
 
   ;; Swedish letters on the U.S. macOS input source.
@@ -132,53 +142,60 @@
       (layer-switch base) break
     () v break)
 
-  ;; Reserve only Control+Shift+R; Option/Command combinations pass through.
+  ;; Physical Control+Shift+R also reloads while Violento silences those keys.
+  ;; Option/Command combinations pass through.
   reload-r (switch
+    ((and (or (input real lctl) (input real rctl))
+          (or (input real lsft) (input real rsft))
+          (not (or (input real lalt) (input real ralt)
+                   (input real lmet) (input real rmet))))) lrld break
     ((and (or lctl rctl) (or lsft rsft)
           (not lalt ralt lmet rmet))) lrld break
     () r break)
 
   ;; Preserve the semicolon Control hold with either Option. Choose case on
   ;; key press so releasing Shift quickly does not change the resulting ö.
-  semi-oe (tap-hold-tap-keys $tap-time $hold-time
-             (macro (unmod lalt u) (unmod o)) rctl $right-hand-keys
+  semi-oe (tap-hold-opposite-hand-release $hold-time
+             (macro (unmod lalt u) (unmod o)) rctl
+             (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
              (require-prior-idle $typing-idle))
-  semi-oe-cap (tap-hold-tap-keys $tap-time $hold-time
-                 (macro (unmod lalt u) (unmod lsft o)) rctl $right-hand-keys
+  semi-oe-cap (tap-hold-opposite-hand-release $hold-time
+                 (macro (unmod lalt u) (unmod lsft o)) rctl
+                 (same-hand tap) (timeout hold) (tap-repress-timeout $tap-time)
                  (require-prior-idle $typing-idle))
   semi-option (switch ((or lctl rctl lmet rmet)) @semi break
                        ((and (or lalt ralt) (or lsft rsft))) @semi-oe-cap break
                        ((or lalt ralt)) @semi-oe break
                        () @semi break)
 
-  ;; These additions require Caps navigation, preserving Right Command shortcuts.
+  ;; Caps opens the complete Extend layer.
   ;; Motions retain Shift for selection; 4/$ consumes Shift for plain line end.
-  ;; Direct Caps modifiers avoid a second tap-hold decision inside navigation.
-  nav-a (switch ((input real caps)) lctl break () a break)
-  nav-s (switch ((input real caps)) lalt break () s break)
-  nav-d (switch ((input real caps)) lmet break () d break)
-  nav-f (switch ((input real caps)) lsft break () f break)
-  nav-delete (switch ((input real caps)) (unmod del) break () , break)
-  nav-delete-v (switch ((input real caps)) (unmod del) break () @practice-on break)
-  nav-delete-semi (switch ((input real caps)) del break () @se-dia-o break)
-  nav-backspace-b (switch ((input real caps)) (unmod bspc) break () b break)
-  nav-word-right (switch ((input real caps)) (unmod (lctl rctl lalt ralt lmet rmet) lalt rght) break () w break)
-  nav-line-start (switch ((input real caps)) (unmod (lctl rctl lalt ralt lmet rmet) lmet left) break () 0 break)
-  nav-line-end (switch ((input real caps)) (unmod lmet rght) break () 4 break)
-  nav-page-up (switch ((input real caps)) (unmod (lctl rctl lalt ralt lmet rmet) pgup) break () u break)
-  nav-page-down-o (switch ((input real caps)) (unmod (lctl rctl lalt ralt lmet rmet) pgdn) break () o break)
-  nav-doc-end (switch ((input real caps)) (unmod (lctl rctl lalt ralt lmet rmet) lmet down) break () g break)
-  nav-doc-start (switch ((input real caps)) (unmod (lctl rctl lalt ralt lmet rmet) lmet up) break () t break)
-  nav-escape (switch ((input real caps)) (unmod esc) break () @se-ring break)
-  nav-backspace (switch ((input real caps)) bspc break () m break)
-  nav-control-d (switch ((input real caps)) (unmod lctl d) break () x break)
-
-  ;; Caps+Space is Return and accepts modifiers; Right Command+Space stays Command+Space.
-  nav-space (switch ((input real caps)) ret break
-                    () spc break)
-  ;; Caps+N sends Return; Right Command+N keeps its shortcut.
-  nav-enter (switch ((input real caps)) (unmod ret) break
-                    () n break)
+  nav-a lctl
+  nav-s lalt
+  nav-d lmet
+  nav-f lsft
+  nav-delete (unmod del)
+  ;; Keep the physical three-modifier+V practice toggle reachable from Extend.
+  nav-delete-v (switch
+    ((and (or (input real lctl) (input real rctl))
+          (or (input real lalt) (input real ralt))
+          (or (input real lmet) (input real rmet))))
+      @practice-on break
+    () (unmod del) break)
+  nav-delete-semi del
+  nav-backspace-b (unmod bspc)
+  nav-word-right (unmod (lctl rctl lalt ralt lmet rmet) lalt rght)
+  nav-line-start (unmod (lctl rctl lalt ralt lmet rmet) lmet left)
+  nav-line-end (unmod lmet rght)
+  nav-page-up (unmod (lctl rctl lalt ralt lmet rmet) pgup)
+  nav-page-down-o (unmod (lctl rctl lalt ralt lmet rmet) pgdn)
+  nav-doc-end (unmod (lctl rctl lalt ralt lmet rmet) lmet down)
+  nav-doc-start (unmod (lctl rctl lalt ralt lmet rmet) lmet up)
+  nav-escape (unmod esc)
+  nav-backspace bspc
+  nav-control-d (unmod lctl d)
+  nav-space ret
+  nav-enter (unmod ret)
   ;; Bare Tab: tap for Tab; hold 250 ms to activate the Homerow app once.
   ;; With any modifier already held, retain the ordinary Tab shortcut.
   homerow (macro (unmod lsft lmet spc))
@@ -188,7 +205,7 @@
 
   nav (layer-while-held nav)
   ;; Space: tap normally; hold 220 ms for the number/symbol layer.
-  ;; Caps and Right Command still provide navigation.
+  ;; Caps provides navigation.
   space-numsym (layer-while-held numbers-symbols)
   ;; Preserve modifier+Space shortcuts when the modifier was held first.
   space (switch
@@ -199,15 +216,12 @@
   ;; Navigation works straight after typing too.
   caps (tap-hold-press 200 200 esc @nav)
 
-  ;; Keep Right Command available for its other shortcuts, while adding nav.
-  rnav (multi rmet @nav)
-
   ;; HID Alt is Option; HID Meta is Command on macOS. Outputs are not
   ;; remapped a second time, so home-row Command holds still send Command.
-  left-alt  (switch ((device-history 1 1)) lmet break () lalt break)
-  left-win  (switch ((device-history 1 1)) lalt break () lmet break)
-  right-alt (switch ((device-history 1 1)) @rnav break () ralt break)
-  right-win (switch ((device-history 1 1)) ralt break () @rnav break)
+  left-alt  (switch ((device-history 1 1)) lsft break () lalt break)
+  left-win  (switch ((device-history 1 1)) lalt break () lsft break)
+  right-alt (switch ((device-history 1 1)) rmet break () ralt break)
+  right-win (switch ((device-history 1 1)) ralt break () rmet break)
 
   ;; Restore the MacBook's printed top-row actions. Keep the Microsoft
   ;; keyboard's F keys, and pass through Fn+F keys when Fn is visible.
@@ -224,7 +238,7 @@
   mac-f11 (switch ((or (device-history 1 1) (input real fn))) f11 break () vold break)
   mac-f12 (switch ((or (device-history 1 1) (input real fn))) f12 break () volu break)
 
-  ;; Remove Right Command from arrows; retain Shift/Option/Control selection.
+  ;; Preserve modifier-aware Caps+D+H/J/K/L movement.
   left  (unmod (rmet) left)
   down  (unmod (rmet) down)
   up    (unmod (rmet) up)
@@ -243,7 +257,7 @@
 )
 
 ;; Caps keeps left CAGS as direct modifiers and Vim-style H/J/K/L arrows.
-;; Right Command navigation retains ordinary A/S/D/F/O/; shortcuts.
+;; Caps alone opens Extend; physical Left Command is Shift.
 ;; Physical Shift + navigation selects text. `_` inherits the base action.
 (deflayer nav
   _ @nav-a @nav-s @nav-d @nav-f @nav-doc-end @left @down @up @right @nav-delete-semi @nav-escape _ @reload-r
@@ -257,11 +271,12 @@
 )
 
 ;; Practice mode preserves home-row modifiers, Caps navigation, and Space numbers.
-;; Original physical modifiers, editing/movement keys, and digits 1-0 are silent.
+;; Physical Left Alt/Option sends Shift on both keyboards; the other original
+;; modifiers, editing/movement keys, and digits 1-0 are silent.
 ;; Physical Control+Alt+GUI+V still switches back to base.
 (deflayer practice
   @caps @a @s @d @f g h @j @k @l @semi-option @se-ring @se-dia-a @reload-r
-  XX XX XX XX @space n @homerow-tab
+  lsft XX XX XX @space n @homerow-tab
   , b w XX XX u t m x
   @practice-off XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX
   XX XX XX XX XX XX XX XX
