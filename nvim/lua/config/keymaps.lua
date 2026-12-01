@@ -332,10 +332,25 @@ local function nvimtree_toggle()
 		vim.cmd("vertical resize 30")
 	end
 end
+map("n", "<leader>en", function()
+	vim.cmd.enew()
+end, { desc = "New file" })
 map("n", "<leader>fe", nvimtree_toggle, { desc = "Toggle file explorer" })
 map("n", "<leader>fr", function()
 	NvimTree.tree.find_file({ open = true, focus = true, update_root = true })
 end, { desc = "Reveal current file in tree" })
+map("n", "<leader>ff", function()
+	fff.find_files()
+end, { desc = "Find files" })
+map("n", "<leader>fh", function()
+	MiniExtra.pickers.oldfiles()
+end, { desc = "Recently opened files" })
+map("n", "<leader>fv", function()
+	MiniExtra.pickers.visit_paths()
+end, { desc = "Frequently visited files" })
+map("n", "<leader>fj", function()
+	MiniExtra.pickers.marks({ scope = "global" })
+end, { desc = "Jump to bookmarks" })
 map("n", "<leader>fm", function()
 	MiniFiles.open()
 end, { desc = "Toggle mini.files" })
@@ -366,6 +381,24 @@ map("n", "<leader>fd", function()
 		}
 	)
 end, { desc = "Find directories" })
+map("n", "<leader>sl", function()
+	local name = MiniSessions.get_latest()
+	if not name then
+		vim.notify("No saved Neovim sessions yet", vim.log.levels.INFO)
+		return
+	end
+	MiniSessions.read(name)
+end, { desc = "Open last session" })
+map("n", "<leader>ss", function()
+	vim.ui.input({ prompt = "Session name: " }, function(name)
+		if name and name ~= "" then
+			MiniSessions.write(name)
+		end
+	end)
+end, { desc = "Save session" })
+map("n", "<leader>sO", function()
+	require("config.dotnet_solutions").open_all()
+end, { desc = "Browse BookBeat solutions" })
 
 -- Help
 map("n", "<leader>h", function()
@@ -400,8 +433,17 @@ if ok then
 		{ "<leader>b", group = "[B]uffers" },
 		{ "<leader>d", group = "[D]iagnostics" },
 		{ "<leader>f", group = "[F]iles / Find" },
+		{ "<leader>e", group = "[E]dit" },
 		{ "<leader>g", group = "[G]it" },
+		{ "<leader>s", group = "[S]essions / .NET" },
 		{ "<leader>t", group = "[T]oggles / tests" },
+		{ "<leader>ff", desc = "Find files" },
+		{ "<leader>fh", desc = "Recently opened files" },
+		{ "<leader>fj", desc = "Jump to bookmarks" },
+		{ "<leader>fv", desc = "Frequently visited files" },
+		{ "<leader>sl", desc = "Open last session" },
+		{ "<leader>ss", desc = "Save session" },
+		{ "<leader>sO", desc = "Browse BookBeat solutions" },
 		{ "<leader>tz", desc = "Toggle focus mode" },
 		{ "<leader>u", group = "[U]I" },
 		{ "<leader>uc", desc = "Choose colorscheme" },
