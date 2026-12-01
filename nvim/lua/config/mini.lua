@@ -9,39 +9,36 @@ require("mini.diff").setup()
 local starter = require("mini.starter")
 local mini_config_dir = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))
 
-local function bookbeat_header()
-	return table.concat(vim.fn.readfile(vim.fs.joinpath(mini_config_dir, "bookbeat_ascii.txt")), "\n")
+local bookbeat_header_lines, bookbeat_header_groups = {}, {}
+for _, line in ipairs(vim.fn.readfile(vim.fs.joinpath(mini_config_dir, "bookbeat_ascii.ans"))) do
+	local text = line:gsub("\27%[[%d;]*m", "")
+	table.insert(bookbeat_header_lines, text)
 end
 
-local bookbeat_glyph_highlights = {
-	["?"] = "MiniStarterBookBeatBackground",
-	["$"] = "MiniStarterBookBeatLogo",
-	B = "MiniStarterBookBeatLogo",
-	["#"] = "MiniStarterBookBeatLogo",
-	["&"] = "MiniStarterBookBeatLogo",
-	W = "MiniStarterBookBeatLogo",
-	X = "MiniStarterBookBeatLogo",
-	["%"] = "MiniStarterBookBeatLogo",
-	["0"] = "MiniStarterBookBeatPurpleDark",
-	C = "MiniStarterBookBeatPurpleDark",
-	Q = "MiniStarterBookBeatPurpleDark",
-	m = "MiniStarterBookBeatPurpleDark",
-	z = "MiniStarterBookBeatPurpleDark",
-	x = "MiniStarterBookBeatPurpleDark",
-	["*"] = "MiniStarterBookBeatPurple",
-	k = "MiniStarterBookBeatPurple",
-	n = "MiniStarterBookBeatPurple",
-	u = "MiniStarterBookBeatPurple",
-	t = "MiniStarterBookBeatPurple",
-	j = "MiniStarterBookBeatPurple",
-	["["] = "MiniStarterBookBeatPurpleLight",
-	["]"] = "MiniStarterBookBeatPurpleLight",
-	["("] = "MiniStarterBookBeatPurpleLight",
-	[")"] = "MiniStarterBookBeatPurpleLight",
-	["/"] = "MiniStarterBookBeatPurpleLight",
-	["|"] = "MiniStarterBookBeatPurpleLight",
-	["}"] = "MiniStarterBookBeatPurpleLight",
-}
+local function bookbeat_header()
+	local is_light = vim.o.background == "light"
+	local lines = {}
+	bookbeat_header_groups = {}
+	for row, source_line in ipairs(bookbeat_header_lines) do
+		local chars, groups = {}, {}
+		for col = 1, #source_line do
+			local char = source_line:sub(col, col)
+			if char == "o" and is_light then
+				chars[col] = " "
+				groups[col] = "MiniStarterBookBeatTransparent"
+			elseif char == "o" then
+				chars[col] = char
+				groups[col] = "MiniStarterBookBeatBackground"
+			else
+				chars[col] = char
+				groups[col] = is_light and "MiniStarterBookBeatLogoLight" or "MiniStarterBookBeatLogoDark"
+			end
+		end
+		lines[row] = table.concat(chars)
+		bookbeat_header_groups[row] = groups
+	end
+	return table.concat(lines, "\n")
+end
 
 local function colorize_bookbeat_header(content)
 	for line_index, line in ipairs(content) do
@@ -50,11 +47,14 @@ local function colorize_bookbeat_header(content)
 			if unit.type ~= "header" then
 				table.insert(units, unit)
 			else
-				local text, pos = unit.string, 1
+				local text, groups, pos = unit.string, bookbeat_header_groups[line_index] or {}, 1
 				while pos <= #text do
-					local group = bookbeat_glyph_highlights[text:sub(pos, pos)] or "MiniStarterBookBeatPurple"
+					local group = groups[pos] or "MiniStarterBookBeatLogoDark"
 					local start = pos
-					while pos <= #text and (bookbeat_glyph_highlights[text:sub(pos, pos)] or "MiniStarterBookBeatPurple") == group do
+					while pos <= #text do
+						if (groups[pos] or "MiniStarterBookBeatLogoDark") ~= group then
+							break
+						end
 						pos = pos + 1
 					end
 					local segment = vim.deepcopy(unit)
@@ -70,13 +70,12 @@ local function colorize_bookbeat_header(content)
 end
 
 local function apply_starter_highlights()
-	-- Keep the logo glyphs bright against the dark starter background.
-	vim.api.nvim_set_hl(0, "MiniStarterHeader", { fg = "#000000", bg = "NONE" })
 	vim.api.nvim_set_hl(0, "MiniStarterBookBeatBackground", { fg = "#B69AF7", bg = "NONE" })
-	vim.api.nvim_set_hl(0, "MiniStarterBookBeatLogo", { fg = "#FFFFFF", ctermfg = 15, bg = "NONE" })
-	vim.api.nvim_set_hl(0, "MiniStarterBookBeatPurpleDark", { fg = "#8869C9", bg = "NONE" })
-	vim.api.nvim_set_hl(0, "MiniStarterBookBeatPurple", { fg = "#A487E8", bg = "NONE" })
-	vim.api.nvim_set_hl(0, "MiniStarterBookBeatPurpleLight", { fg = "#D1C2F3", bg = "NONE" })
+	vim.api.nvim_set_hl(0, "MiniStarterBookBeatLogoDark", { fg = "#FFFFFF", ctermfg = 15, bg = "NONE" })
+	vim.api.nvim_set_hl(0, "MiniStarterBookBeatLogoLight", { fg = "#B69AF7", bg = "NONE" })
+	vim.api.nvim_set_hl(0, "MiniStarterBookBeatTransparent", { fg = "NONE", bg = "NONE" })
+	vim.api.nvim_set_hl(0, "MiniStarterItemPrefix", { link = "MiniStarterItem" })
+	vim.api.nvim_set_hl(0, "MiniStarterQuery", { link = "MiniStarterItem" })
 	vim.api.nvim_set_hl(0, "MiniStarterSection", { fg = "#FFD500", bold = true })
 	vim.api.nvim_set_hl(0, "MiniStarterItemBullet", { fg = "#B69AF7" })
 	vim.api.nvim_set_hl(0, "MiniStarterShortcut", { fg = "#B69AF7", bold = true })
@@ -212,6 +211,7 @@ end
 
 starter.setup({
 	evaluate_single = false,
+	query_updaters = "",
 	items = {
 		starter_items,
 		function()
@@ -228,10 +228,35 @@ starter.setup({
 	},
 })
 
+vim.api.nvim_create_autocmd("FileType", {
+	group = starter_highlights,
+	pattern = "ministarter",
+	callback = function(event)
+		vim.keymap.set("n", "q", function()
+			for _, buf_id in ipairs(vim.api.nvim_list_bufs()) do
+				if buf_id ~= event.buf and vim.api.nvim_buf_is_loaded(buf_id) then
+					local buf = vim.bo[buf_id]
+					if buf.buftype == "" and vim.api.nvim_buf_get_name(buf_id) ~= "" then
+						vim.notify("File buffers are still open; Neovim was left running.", vim.log.levels.INFO)
+						return
+					end
+				end
+			end
+			vim.cmd("qa")
+		end, { buffer = event.buf, desc = "Quit Neovim when no files are open" })
+	end,
+})
+
 vim.api.nvim_create_autocmd("ColorScheme", {
 	group = starter_highlights,
 	callback = function()
-		vim.schedule(apply_starter_highlights)
+		vim.schedule(function()
+			apply_starter_highlights()
+			local buf_id = vim.api.nvim_get_current_buf()
+			if vim.bo[buf_id].filetype == "ministarter" then
+				starter.refresh(buf_id)
+			end
+		end)
 	end,
 })
 apply_starter_highlights()

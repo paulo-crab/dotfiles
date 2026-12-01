@@ -3,6 +3,7 @@ vim.g.mapleader = " "
 
 local opt = vim.opt
 
+opt.termguicolors = true
 opt.number = true
 opt.relativenumber = true
 opt.statuscolumn = "%@SignCb@%s%=%T%@NumCb@%l│%T"
